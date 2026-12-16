@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import * as api from "@/lib/api";
 import { BackLink } from "@/components/back";
+import { ActionButton } from "@/components/client";
+import { exportQaQueue } from "@/lib/export";
 import { Load } from "@/components/query";
 import { Slicer, SlicerBar, useFilters } from "@/components/slicers";
 import { TeamCard } from "@/components/team-card";
@@ -241,9 +243,16 @@ function QaSection({ team, teams, queue, limits }: { team: api.WorkloadRow[]; te
 
   return (
     <section aria-labelledby="qa-workload">
-      <h2 id="qa-workload" className="text-base font-semibold">
-        QA workload
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 id="qa-workload" className="text-base font-semibold">
+          QA workload
+        </h2>
+        {queue.length > 0 && (
+          <ActionButton busyLabel="Preparing…" onClick={() => exportQaQueue(queue, team)}>
+            Export to Excel
+          </ActionButton>
+        )}
+      </div>
       <p className="mb-3 text-sm text-muted">Tickets outside ZST in Ready for Testing in Jira, and the QA team's own work.</p>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Ready for testing" value={queue.length} tone="text-amber-600" />

@@ -346,8 +346,8 @@ export const isQaPerson = (p: Pick<Person, "role">) => /\b(qa|tester|testing|qua
 // Project managers are the people whose role is "Project manager" (or PM), the same role the PM filters use.
 export const isPmPerson = (p: Pick<Person, "role">) => /\b(project manager|pm)\b/i.test(p.role ?? "");
 
-type WorkloadTicket = Pick<Ticket, "id" | "key" | "title" | "status" | "notes" | "priority" | "due_date" | "project_id" | "updated_at">;
-const WORKLOAD_TICKET = "id, key, title, status, notes, priority, due_date, project_id, updated_at";
+type WorkloadTicket = Pick<Ticket, "id" | "key" | "title" | "status" | "notes" | "priority" | "due_date" | "project_id" | "updated_at" | "url" | "client">;
+const WORKLOAD_TICKET = "id, key, title, status, notes, priority, due_date, project_id, updated_at, url, client";
 
 export async function getWorkload() {
   const now = today();
