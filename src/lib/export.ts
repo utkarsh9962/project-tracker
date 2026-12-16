@@ -1,4 +1,4 @@
-import { groupTasks, isOpenTicket, PM_ROLE, searchData } from "./api";
+import { daysSince, groupTasks, isOpenTicket, jiraStatus, PM_ROLE, searchData, type QaQueueTicket, type WorkloadRow } from "./api";
 import { humanize, projectStatusLabel, today } from "./format";
 
 // Excel exports. Everything is loaded once and laid out as plain sheets: a bold header row, then one row per item.
@@ -159,6 +159,44 @@ export async function exportPeople(only?: Set<number>) {
           .sort((a, b) => a.key.localeCompare(b.key))
           .map((t) => [who.name, t.key, t.title, t.client, t.project_id ? project.get(t.project_id)?.name : null, humanize(t.priority), humanize(t.status), date(t.due_date)]),
       ),
+    },
+  ]);
+}
+
+// The QA tab of Workload: the testing queue (every non-ZST ticket in Ready for Testing), longest unchanged first,
+// a count per Jira project, and the QA team's own tasks and tickets. It exports what the page shows.
+export async function exportQaQueue(queue: QaQueueTicket[], team: WorkloadRow[]) {
+  const byType = new Map<string, number>();
+  for (const t of queue) byType.set(t.type, (byType.get(t.type) ?? 0) + 1);
+  await download("QA workload", [
+    {
+      name: "Testing queue",
+      header: ["Ticket", "Summary", "Jira project", "Client", "Jira status", "Priority", "Developer", "Days unchanged", "Last changed", "Jira link"],
+      widths: [13, 60, 12, 24, 18, 10, 28, 15, 14, 48],
+      rows: queue.map((t) => [
+        t.key,
+        t.title,
+        t.type,
+        t.client,
+        jiraStatus(t) ?? humanize(t.status),
+        humanize(t.priority),
+        t.developers.join(", "),
+        daysSince(t.updated_at),
+        date(t.updated_at.slice(0, 10)),
+        t.url,
+      ]),
+    },
+    {
+      name: "By Jira project",
+      header: ["Jira project", "Waiting to be tested"],
+      widths: [14, 20],
+      rows: [...byType].sort((a, b) => b[1] - a[1]),
+    },
+    {
+      name: "QA team",
+      header: ["Tester", "Role", "Open tasks", "Open tickets", "Overdue", "Due this week"],
+      widths: [28, 16, 12, 13, 10, 14],
+      rows: [...team].sort((a, b) => a.person.name.localeCompare(b.person.name)).map((r) => [r.person.name, r.person.role, r.tasks, r.tickets, r.overdue, r.dueSoon]),
     },
   ]);
 }
