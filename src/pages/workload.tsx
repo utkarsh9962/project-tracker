@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import * as api from "@/lib/api";
+import { BackLink } from "@/components/back";
 import { Load } from "@/components/query";
 import { Slicer, SlicerBar, useFilters } from "@/components/slicers";
 import { TeamCard } from "@/components/team-card";
@@ -56,11 +57,7 @@ export function Workload() {
 
   return (
     <>
-      <div className="mb-2 text-sm">
-        <Link to="/people" className="text-muted hover:text-fg">
-          ← People
-        </Link>
-      </div>
+      <BackLink to="/people" label="People" />
       <PageHeader title="Workload" subtitle="Open tasks and open tickets per person, busiest first. Tickets waiting to be tested count for QA, not the developer." />
       <Load queryKey={["workload"]} fn={api.getWorkload} rows={8}>
         {({ rows: everyone, queue }) => {

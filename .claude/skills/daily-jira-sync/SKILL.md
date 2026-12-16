@@ -41,8 +41,11 @@ Run two searches, putting the roster's accountIds in `(…)`:
 2. Created by a tracked person in the window, whoever it is assigned to:
    `project not in (ZST, RM) AND creator in (…) AND created >= -24h`
 
-Merge them by key. ZST tickets are tracked another way, and RM tickets are releases, not work, so neither gets
-a row of its own. Both still appear in the **Linked** column (step 3).
+3. Releases changed in the window, for the tracker's Releases page:
+   `project = RM AND updated >= -24h`
+
+Merge them by key. ZST tickets are tracked another way, so they get no row of their own; they appear in the
+**Linked** column (step 3). RM tickets from search 3 get a row each (see below).
 
 ## 3. Build one row per ticket
 
@@ -55,7 +58,11 @@ a row of its own. Both still appear in the **Linked** column (step 3).
 | Assignee | The roster name for the Jira assignee. If the assignee isn't on the roster (or there is none) but the creator is, the creator's roster name. Otherwise empty. |
 | Assigned on | `YYYY-MM-DD`: the `created` date of the **last** changelog item with `field == "assignee"` whose `to` is the assignee's accountId. If there is no such item and the changelog is complete (`total <= len(histories)`), the ticket was assigned when it was made: use `created`. If the changelog is incomplete, leave it **empty**. Never guess. Leave it empty too when the Assignee column holds the creator, not the assignee. |
 | Started on | `YYYY-MM-DD` from `statuscategorychangedate`: the day it moved into its current kind of status, e.g. In Progress. |
-| Linked | Every key in `issuelinks` (`inwardIssue` and `outwardIssue`) whose project is ZST or RM, sorted and separated by `, `. RM tickets are releases ("Scheduled Release on 1 Dec"), usually linked with "implements". ZST tickets are the support tickets the work is for, usually "relates to". |
+| Linked | Every key in `issuelinks` (`inwardIssue` and `outwardIssue`) whose project is ZST or RM, sorted and separated by `, `. RM tickets are releases ("Scheduled Release on 1 Dec"), usually linked with "implements". ZST tickets are the support tickets the work is for, usually "relates to". For an **RM row**, list every linked key, whatever its project: those are the tickets going out in that release. |
+
+RM rows: Assignee, Assigned on and Started on stay empty; Key, Summary, Status, Priority and Linked are filled in
+as above. The release date is read from the RM title by the tracker, so keep the summary exactly as in Jira.
+The import only ever **adds** links, so a link that one day's file doesn't mention is never removed.
 
 Take dates as the date part of Jira's timestamp, as given. Don't convert time zones.
 

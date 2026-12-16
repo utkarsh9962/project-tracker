@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import * as api from "@/lib/api";
+import { BackLink } from "@/components/back";
 import { formatDate, humanize, relativeDue } from "@/lib/format";
 import { exportProjects } from "@/lib/export";
 import { TASK_STATUSES, TICKET_TYPES, type Attachment, type Task } from "@/lib/types";
@@ -165,11 +166,7 @@ function ProjectBody({ project: p, tasks, team, managers, tickets, resources, mi
 
   return (
     <>
-      <div className="mb-2 text-sm">
-        <Link to="/projects" className="text-muted hover:text-fg">
-          ← Projects
-        </Link>
-      </div>
+      <BackLink to="/projects" label="Projects" />
       <PageHeader
         title={p.name}
         aside={
