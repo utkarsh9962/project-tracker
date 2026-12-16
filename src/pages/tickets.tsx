@@ -1,5 +1,7 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import * as api from "@/lib/api";
+import { releaseDate } from "@/lib/releases";
+import { BackLink } from "@/components/back";
 import { matches } from "@/lib/search";
 import { formatDate, humanize } from "@/lib/format";
 import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, ticketType, type Priority, type TicketStatus } from "@/lib/types";
@@ -228,11 +230,7 @@ function TicketBody({ ticket: t, resources, attachments, people, links }: NonNul
   const jira = safeHref(t.url);
   return (
     <>
-      <div className="mb-2 text-sm">
-        <Link to="/tickets" className="text-muted hover:text-fg">
-          ← Tickets
-        </Link>
-      </div>
+      <BackLink to="/tickets" label="Tickets" />
       <PageHeader
         title={
           <>
@@ -315,6 +313,9 @@ function LinkedTicketsCard({ ticketUrl, links }: { ticketUrl: string | null; lin
                       </a>
                     ) : (
                       <span className="flex-1 text-muted">Not in the tracker</span>
+                    )}
+                    {l.ticket && ticketType(l.key) === "RM" && releaseDate(l.ticket.title) && (
+                      <span className="shrink-0 text-xs text-muted">Release {formatDate(releaseDate(l.ticket.title))}</span>
                     )}
                     {l.ticket && <Badge value={l.ticket.status} />}
                   </li>

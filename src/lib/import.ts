@@ -61,6 +61,7 @@ const COLUMN_NAMES = {
   assigned: ["assigned on", "assigned", "assigned date", "date assigned"],
   started: ["started on", "started", "in progress since", "status changed", "status category changed"],
   // Jira keys the ticket is linked to (ZST support tickets, RM releases…), separated by commas, spaces or semicolons.
+  // They are added to the ticket's links; an import never removes one.
   linked: ["linked", "linked tickets", "linked issues", "links"],
 } as const;
 export type Field = keyof typeof COLUMN_NAMES;
@@ -283,9 +284,12 @@ export function buildPlan(table: Table, mapping: Mapping, existing: ExistingTick
     if (mapping.status !== -1) set("status", mapStatus(rawStatus, title), "Status");
     if (mapping.due !== -1 && toDate(at(row, "due"))) set("due_date", toDate(at(row, "due")), "Due date");
     if (startedOn) set("started_on", startedOn, "In progress since");
-    if (linked && [...(old.linked_keys ?? [])].sort().join(" ") !== linked.join(" ")) {
-      patch.linked_keys = linked;
-      changes.push({ field: "Linked tickets", from: label((old.linked_keys ?? []).join(", ")), to: label(linked.join(", ")) });
+    // Links are added, never removed: one file often knows only some of a ticket's links (a release file knows
+    // the release, a daily file knows the support ticket), so a missing link isn't a removed one.
+    const added = (linked ?? []).filter((k) => !(old.linked_keys ?? []).includes(k));
+    if (added.length > 0) {
+      patch.linked_keys = [...new Set([...(old.linked_keys ?? []), ...added])].sort();
+      changes.push({ field: "Linked tickets", from: label((old.linked_keys ?? []).join(", ")), to: label(patch.linked_keys.join(", ")) });
     }
     if (!old.url && site) patch.url = `${site}/browse/${key}`;
     // The "Jira: Major, In Progress" line is kept up to date, but notes you typed yourself are never replaced.

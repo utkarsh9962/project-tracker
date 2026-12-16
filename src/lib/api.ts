@@ -332,6 +332,15 @@ export async function getTimeline() {
 const QA_STATUS = /\b(ready for testing|in testing|testing|qa|uat)\b/i;
 export const isAwaitingQa = (t: Pick<Ticket, "key" | "status" | "notes">) =>
   isOpenTicket(t) && ticketType(t.key) !== "ZST" && /^jira:/i.test(t.notes ?? "") && QA_STATUS.test((t.notes ?? "").replace(/^jira:/i, ""));
+// The ticket's own Jira status ("Ready for Testing", "In Review"…), read from the "Jira: Major, In Review" note the
+// importer writes. The tracker's status groups several of these (Waiting covers review, testing and on hold).
+const JIRA_PRIORITIES = /^(blocker|critical|highest|high|major|medium|minor|low|lowest|trivial)$/i;
+export function jiraStatus(t: Pick<Ticket, "notes">): string | null {
+  const note = t.notes?.match(/^jira:\s*(.+)$/i)?.[1];
+  const last = note?.split(",").pop()?.trim();
+  return last && !JIRA_PRIORITIES.test(last) ? last : null;
+}
+
 // QA people are the ones whose role says so: "QA", "QA Engineer", "Tester", "Testing"…
 export const isQaPerson = (p: Pick<Person, "role">) => /\b(qa|tester|testing|quality)\b/i.test(p.role ?? "");
 // Project managers are the people whose role is "Project manager" (or PM), the same role the PM filters use.
@@ -592,3 +601,44 @@ export type MilestoneInput = Pick<Milestone, "project_id" | "title" | "due_date"
 export const createMilestone = (v: MilestoneInput) => run(supabase.from("milestones").insert(v));
 export const updateMilestone = (id: number, v: Partial<Omit<Milestone, "id">>) => run(supabase.from("milestones").update(v).eq("id", id));
 export const deleteMilestone = (id: number) => run(supabase.from("milestones").delete().eq("id", id));
+
+// ---------- Releases (RM tickets) ----------
+
+// Every RM ticket in the tracker with the tickets that go out in it. A ticket is in a release when either side
+// links to the other (the RM ticket lists it, or it lists the RM ticket), as in Jira. Tickets the tracker doesn't
+// have yet are just their key, opened in Jira.
+type ReleaseTicket = Pick<Ticket, "id" | "key" | "title" | "status" | "priority" | "notes" | "linked_keys" | "url">;
+export type ReleaseItem = { key: string; ticket: ReleaseTicket | null; people: string[] };
+const RELEASE_FIELDS = "id, key, title, status, priority, notes, linked_keys, url";
+
+export async function listReleases() {
+  const releases = await run<ReleaseTicket[]>(supabase.from("tickets").select(RELEASE_FIELDS).ilike("key", "RM-%"));
+  if (releases.length === 0) return [];
+  const rmKeys = releases.map((r) => r.key);
+  const forward = [...new Set(releases.flatMap((r) => r.linked_keys ?? []))].filter((k) => !k.startsWith("RM-"));
+  // In chunks, so a long list of keys never makes an address too long for the server.
+  const chunks = <T>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+  const [back, ...fwd] = await Promise.all([
+    run<ReleaseTicket[]>(supabase.from("tickets").select(RELEASE_FIELDS).overlaps("linked_keys", rmKeys)),
+    ...chunks(forward).map((keys) => run<ReleaseTicket[]>(supabase.from("tickets").select(RELEASE_FIELDS).in("key", keys))),
+  ]);
+  const tickets = new Map<string, ReleaseTicket>();
+  for (const t of [...back, ...fwd.flat()]) if (!t.key.startsWith("RM-")) tickets.set(t.key.toUpperCase(), t);
+  const ids = [...tickets.values()].map((t) => t.id);
+  const links = (
+    await Promise.all(chunks(ids).map((part) => run<{ ticket_id: number; person: Pick<Person, "name"> }[]>(supabase.from("ticket_people").select("ticket_id, person:people(name)").in("ticket_id", part))))
+  ).flat();
+  const peopleOf = new Map<number, string[]>();
+  for (const l of links) peopleOf.set(l.ticket_id, [...(peopleOf.get(l.ticket_id) ?? []), l.person.name]);
+
+  return releases.map((rm) => {
+    const keys = new Set((rm.linked_keys ?? []).filter((k) => !k.startsWith("RM-")).map((k) => k.toUpperCase()));
+    for (const t of back) if ((t.linked_keys ?? []).includes(rm.key) && !t.key.startsWith("RM-")) keys.add(t.key.toUpperCase());
+    const items = [...keys].map((key): ReleaseItem => {
+      const ticket = tickets.get(key) ?? null;
+      return { key, ticket, people: ticket ? (peopleOf.get(ticket.id) ?? []).sort() : [] };
+    });
+    return { release: rm, items };
+  });
+}
+export type Release = Awaited<ReturnType<typeof listReleases>>[number];

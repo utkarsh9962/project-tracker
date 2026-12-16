@@ -1,11 +1,13 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { signOut } from "./auth";
+import { useTrackTrail } from "./back";
 import { BottomNav, TopNav } from "./nav";
 import { HeaderSearch } from "./search";
 import { buttonClass, cx, Logo } from "./ui";
 
 export function Layout() {
   const { pathname } = useLocation();
+  useTrackTrail();
   // The timeline is a wide chart, so it gets the whole window.
   const width = pathname.startsWith("/timeline") ? "max-w-[112rem]" : "max-w-6xl";
   return (

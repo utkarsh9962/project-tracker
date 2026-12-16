@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/timeline", label: "Timeline", icon: "M4 6h9M8 12h12M4 18h7" },
   { href: "/milestones", label: "Milestones", icon: "M5 21V4M5 4h12l-2.5 4L17 12H5" },
   { href: "/tickets", label: "Tickets", icon: "M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z" },
+  { href: "/releases", label: "Releases", icon: "M7 3v4M17 3v4M4 6h16v14H4zM4 10h16M9 15l2 2 4-4" },
   { href: "/people", label: "People", icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6zM20 19v-1a3 3 0 00-3-3M17 5a3 3 0 010 6" },
   { href: "/search", label: "Search", icon: "M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5" },
 ];
@@ -30,7 +31,7 @@ export function TopNav() {
   const { pathname } = useLocation();
   const refs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  const active = ITEMS.slice(0, 6).findIndex((item) => isActive(pathname, item.href));
+  const active = ITEMS.slice(0, 7).findIndex((item) => isActive(pathname, item.href));
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -53,7 +54,7 @@ export function TopNav() {
           style={{ left: pill.left, width: pill.width }}
         />
       )}
-      {ITEMS.slice(0, 6).map((item, i) => (
+      {ITEMS.slice(0, 7).map((item, i) => (
         <Link
           key={item.href}
           ref={(el) => {
@@ -76,7 +77,7 @@ export function BottomNav() {
   const { pathname } = useLocation();
   return (
     <nav className="fixed inset-x-3 bottom-3 z-20 mb-[env(safe-area-inset-bottom)] rounded-2xl border border-line/70 bg-white/85 shadow-lg shadow-slate-900/5 backdrop-blur-xl lg:hidden">
-      <ul className="grid grid-cols-7">
+      <ul className="grid grid-cols-8">
         {ITEMS.map((item) => {
           const on = isActive(pathname, item.href);
           return (
