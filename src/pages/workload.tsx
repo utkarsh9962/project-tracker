@@ -5,6 +5,7 @@ import * as api from "@/lib/api";
 import { BackLink } from "@/components/back";
 import { ActionButton } from "@/components/client";
 import { exportQaQueue } from "@/lib/export";
+import { exportWorkloadPdf } from "@/lib/workload-pdf";
 import { Load } from "@/components/query";
 import { Slicer, SlicerBar, useFilters } from "@/components/slicers";
 import { TeamCard } from "@/components/team-card";
@@ -131,6 +132,8 @@ export function Workload() {
                   )
                 }
                 showManaging={pmView}
+                pdfTitle={pmView ? "Project managers workload" : "Engineering workload"}
+                inTesting={queue.length}
                 teams={teams}
                 limits={limits}
                 save={save}
@@ -149,6 +152,8 @@ function PeopleView({
   all,
   empty,
   showManaging,
+  pdfTitle,
+  inTesting,
   teams,
   limits,
   save,
@@ -157,6 +162,8 @@ function PeopleView({
   all: api.WorkloadRow[];
   empty: React.ReactNode;
   showManaging: boolean;
+  pdfTitle: string;
+  inTesting: number;
   teams: Team[];
   limits: { over: number; under: number };
   save: (next: { over: number; under: number }) => void;
@@ -185,8 +192,33 @@ function PeopleView({
     .sort((a, b) => b.load - a.load || b.projectIds.length - a.projectIds.length || a.person.name.localeCompare(b.person.name));
   const max = Math.max(limits.over + 2, ...all.map((r) => r.load));
   const counts = { over: all.filter((r) => levelOf(r) === "over").length, under: all.filter((r) => levelOf(r) === "under").length };
+  // The filters in use, printed under the PDF's title so a filtered export isn't mistaken for everyone.
+  const filtersInUse = [
+    team && `Team: ${team === api.UNASSIGNED ? "Unassigned" : (teams.find((t) => String(t.id) === team)?.name ?? team)}`,
+    level && `Load: ${LEVELS[level as Level]?.label ?? level}`,
+    role && `Role: ${role}`,
+  ].filter((f): f is string => Boolean(f));
   return (
     <>
+      <div className="mb-3 flex justify-end">
+        <ActionButton
+          busyLabel="Preparing PDF…"
+          onClick={() =>
+            exportWorkloadPdf({
+              title: pdfTitle,
+              rows,
+              teams,
+              limits,
+              levelFor,
+              filters: filtersInUse.length ? [`Showing only: ${filtersInUse.join(", ")}`] : [],
+              inTesting,
+              showManaging,
+            })
+          }
+        >
+          Export PDF
+        </ActionButton>
+      </div>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Overloaded" value={counts.over} tone="text-red-600" onClick={() => filters.set("load", level === "over" ? "" : "over")} on={level === "over"} />
         <Tile label="Underloaded" value={counts.under} tone="text-amber-600" onClick={() => filters.set("load", level === "under" ? "" : "under")} on={level === "under"} />
